@@ -775,13 +775,16 @@ int RunBrowser() {
         {FVIRTKEY | FALT, VK_LEFT, BrowserWindow::ID_BACK},
         {FVIRTKEY | FALT, VK_RIGHT, BrowserWindow::ID_FORWARD},
     };
+    const HACCEL acceleratorTable = CreateAcceleratorTableW(
+        accelerators, static_cast<int>(sizeof(accelerators) / sizeof(accelerators[0])));
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (!TranslateAccelerator(hwnd, accelerators, &msg)) {
+        if (!acceleratorTable || !TranslateAcceleratorW(hwnd, acceleratorTable, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
+    if (acceleratorTable) DestroyAcceleratorTable(acceleratorTable);
     result = static_cast<int>(msg.wParam);
     if (uninitializeCom) CoUninitialize();
     return result;

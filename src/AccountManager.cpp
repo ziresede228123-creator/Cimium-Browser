@@ -255,9 +255,50 @@ std::vector<std::string> EmailsIn(std::string_view text) {
 struct ClearCookiesState {
     ComPtr<ICoreWebView2CookieManager> manager;
     std::vector<ComPtr<ICoreWebView2Cookie>> cookies;
+    std::vector<std::wstring> domains;
     size_t index = 0;
     std::function<void()> done;
 };
+
+void DeleteCookiesNext(const std::shared_ptr<ClearCookiesState>& state) {
+    if (!state) return;
+    while (state->index < state->cookies.size()) {
+        ComPtr<ICoreWebView2Cookie> cookie = state->cookies[state->index++];
+        if (cookie.Get()) state->manager->DeleteCookie(cookie.Get());
+    }
+    if (state->done) state->done();
+}
+
+void LoadGoogleDomain(const std::shared_ptr<ClearCookiesState>& state, size_t domainIndex) {
+    if (!state || !state->manager.Get()) return;
+    if (domainIndex >= state->domains.size()) {
+        DeleteCookiesNext(state);
+        return;
+    }
+
+    const HRESULT hr = state->manager->GetCookies(
+        state->domains[domainIndex].c_str(),
+        Callback<ICoreWebView2GetCookiesCompletedHandler>(
+            [state, domainIndex](HRESULT errorCode, ICoreWebView2CookieList* result) -> HRESULT {
+                if (SUCCEEDED(errorCode) && result) {
+                    UINT32 count = 0;
+                    if (SUCCEEDED(result->get_Count(&count))) {
+                        for (UINT32 i = 0; i < count; ++i) {
+                            ComPtr<ICoreWebView2Cookie> cookie;
+                            if (SUCCEEDED(result->GetValueAtIndex(i, &cookie)) && cookie.Get())
+                                state->cookies.push_back(cookie);
+                        }
+                    }
+                }
+                LoadGoogleDomain(state, domainIndex + 1);
+                return S_OK;
+            }).Get());
+    if (FAILED(hr)) {
+        // Do not leave the completion callback uncalled if the API rejects
+        // the request synchronously.
+        LoadGoogleDomain(state, domainIndex + 1);
+    }
+}
 
 } // namespace
 
@@ -473,51 +514,16 @@ void AccountManager::ClearGoogleCookiesAsync(ICoreWebView2* webview, std::functi
     if (!webview) { if (onDone) onDone(); return; }
     ComPtr<ICoreWebView2_2> webview2;
     if (FAILED(webview->QueryInterface(IID_PPV_ARGS(&webview2)))) { if (onDone) onDone(); return; }
+
     auto state = std::make_shared<ClearCookiesState>();
     ComPtr<ICoreWebView2CookieManager> manager;
     if (FAILED(webview2->get_CookieManager(&manager))) { if (onDone) onDone(); return; }
     state->manager = manager;
     state->done = std::move(onDone);
-
-    auto deleteNext = std::make_shared<std::function<void()>>();
-    std::weak_ptr<std::function<void()>> weakDeleteNext = deleteNext;
-    *deleteNext = [state, weakDeleteNext]() {
-        const auto self = weakDeleteNext.lock();
-        if (!self) return;
-        if (state->index >= state->cookies.size()) {
-            if (state->done) state->done();
-            return;
-        }
-        ComPtr<ICoreWebView2Cookie> cookie = state->cookies[state->index++];
-        state->manager->DeleteCookie(cookie.Get());
-        (*self)();
-    };
-
-    const std::vector<std::wstring> domains{
+    state->domains = {
         L"https://accounts.google.com", L"https://www.google.com",
         L"https://www.youtube.com", L"https://www.googleusercontent.com"};
-    auto loadDomain = std::make_shared<std::function<void(size_t)>>();
-    std::weak_ptr<std::function<void(size_t)>> weakLoadDomain = loadDomain;
-    *loadDomain = [state, domains, deleteNext, weakLoadDomain](size_t domainIndex) mutable {
-        const auto self = weakLoadDomain.lock();
-        if (!self) return;
-        if (domainIndex >= domains.size()) { (*deleteNext)(); return; }
-        state->manager->GetCookies(domains[domainIndex].c_str(),
-            Callback<ICoreWebView2GetCookiesCompletedHandler>(
-                [state, deleteNext, loadDomain, domainIndex](HRESULT errorCode, ICoreWebView2CookieList* result) -> HRESULT {
-                    if (SUCCEEDED(errorCode) && result) {
-                        UINT32 count = 0;
-                        result->get_Count(&count);
-                        for (UINT32 i = 0; i < count; ++i) {
-                            ComPtr<ICoreWebView2Cookie> cookie;
-                            if (SUCCEEDED(result->GetValueAtIndex(i, &cookie))) state->cookies.push_back(cookie);
-                        }
-                    }
-                    (*loadDomain)(domainIndex + 1);
-                    return S_OK;
-                }).Get());
-    };
-    (*loadDomain)(0);
+    LoadGoogleDomain(state, 0);
 }
 
 } // namespace cimium

@@ -1,5 +1,7 @@
 #include "Ui.h"
 
+#include <knownfolders.h>
+
 namespace cimium {
 
 namespace {
@@ -35,8 +37,17 @@ int ComboSelection(HWND combo) {
 }
 
 std::wstring CenteredDownloadPath(const std::wstring& filename) {
+    PWSTR downloads = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, KF_FLAG_DEFAULT, nullptr, &downloads)) && downloads) {
+        const std::wstring result = (std::filesystem::path(downloads) / filename).wstring();
+        CoTaskMemFree(downloads);
+        return result;
+    }
+    if (downloads) CoTaskMemFree(downloads);
+
+    // Fallback for systems where the Downloads known folder is unavailable.
     wchar_t path[MAX_PATH]{};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DOWNLOADS, nullptr, SHGFP_TYPE_CURRENT, path)))
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, path)))
         return (std::filesystem::path(path) / filename).wstring();
     return (std::filesystem::temp_directory_path() / filename).wstring();
 }

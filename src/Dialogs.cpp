@@ -295,9 +295,9 @@ void BrowserWindow::ShowProxyDialog() {
                 return false;
             }
             case ID_PROXY_ACTIVATE: {
-                const int id = save();
-                if (id <= 0) return false;
-                db_.SetActiveProxy(id);
+                const int savedId = save();
+                if (savedId <= 0) return false;
+                db_.SetActiveProxy(savedId);
                 applyAndRestart = true;
                 form.Close(IDOK);
                 return false;
