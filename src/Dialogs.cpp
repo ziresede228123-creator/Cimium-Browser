@@ -199,7 +199,7 @@ void BrowserWindow::ShowSettingsDialog(int initialPage) {
           L"Ctrl+B — панель закладок · Ctrl+, — настройки · Ctrl+±/0 — масштаб\n"
           L"Alt+← / Alt+→ — назад/вперёд · F11 — на весь экран", false, false);
     label(B, 220, 330, 660, L"Папка данных и профиля", true);
-    label(B, 220, 356, 660, Utf8ToWide(dataDir_.wstring()).c_str(), false, true);
+    label(B, 220, 356, 660, dataDir_.wstring().c_str(), false, true);
     HWND openData = add(B, form.AddButton(220, 400, 200, 30, ID_OPEN_DATA_DIR, L"Открыть папку данных"));
     HWND openReleases = add(B, form.AddButton(430, 400, 190, 30, ID_OPEN_RELEASES, L"Релизы на GitHub"));
 
@@ -460,7 +460,6 @@ void BrowserWindow::ShowSettingsDialog(int initialPage) {
 
                 db_.SetSetting("homepage", homeUrl_);
                 db_.SetSetting("search_engine", SearchEngineName(searchEngine_));
-                db_.SetSetting("new_tab_mode", NewTabModeName(newTabMode_));
                 db_.SetSetting("language", language_);
                 db_.SetSetting("site_color_scheme", siteScheme_ == SiteColorScheme::Dark ? "Dark" :
                                siteScheme_ == SiteColorScheme::Light ? "Light" : "Auto");
@@ -597,7 +596,6 @@ void BrowserWindow::ShowBookmarksDialog() {
         FillList(list, labels, labels.empty() ? -1 : 0);
     };
     auto selected = [&]() -> std::optional<Database::Bookmark> {
-        const std::vector<std::wstring> all;
         const std::string filter = ToLowerAscii(Trim(EditText(search)));
         std::vector<Database::Bookmark> filtered;
         for (const auto& item : items)

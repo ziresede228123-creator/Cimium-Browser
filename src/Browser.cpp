@@ -1,6 +1,7 @@
 #include "Browser.h"
 
 #include <dwmapi.h>
+#include <windowsx.h>
 #include <shellapi.h>
 #include <algorithm>
 #include <cstddef>
@@ -504,8 +505,9 @@ void BrowserWindow::OnNavigationStarting(Tab& tab, ICoreWebView2*, ICoreWebView2
 void BrowserWindow::OnNavigationCompleted(Tab& tab, ICoreWebView2* sender, ICoreWebView2NavigationCompletedEventArgs*) {
     if (!sender) return;
     tab.loading = false;
-    sender->get_CanGoBack(&tab.canGoBack);
-    sender->get_CanGoForward(&tab.canGoForward);
+    BOOL canBack = FALSE, canForward = FALSE;
+    if (SUCCEEDED(sender->get_CanGoBack(&canBack))) tab.canGoBack = canBack != FALSE;
+    if (SUCCEEDED(sender->get_CanGoForward(&canForward))) tab.canGoForward = canForward != FALSE;
     CoString source, title;
     if (SUCCEEDED(sender->get_Source(source.addr())) && source &&
         !(tab.url == "cimium://newtab" && source.str() == L"about:blank"))
@@ -855,15 +857,17 @@ void BrowserWindow::ClearWebData(COREWEBVIEW2_BROWSING_DATA_KINDS kinds, const s
         ShowMessage(L"Эта версия WebView2 не поддерживает очистку данных.");
         return;
     }
-    auto handler = Callback<ICoreWebView2ClearBrowsingDataCompletedHandler>(
+    // The ComPtr must outlive the two calls below: WebView2 add-refs the handler
+    // only when the call is made, so a raw .Get() in a local would dangle.
+    const auto handler = Callback<ICoreWebView2ClearBrowsingDataCompletedHandler>(
         [this, doneMessage](HRESULT error) -> HRESULT {
             if (!closing_)
                 ShowMessage(SUCCEEDED(error) ? doneMessage : L"Ошибка очистки данных: " + HResultText(error));
             return S_OK;
-        }).Get();
+        });
     const HRESULT hr = kinds == static_cast<COREWEBVIEW2_BROWSING_DATA_KINDS>(0)
-        ? profile2->ClearBrowsingDataAll(handler)
-        : profile2->ClearBrowsingData(kinds, handler);
+        ? profile2->ClearBrowsingDataAll(handler.Get())
+        : profile2->ClearBrowsingData(kinds, handler.Get());
     if (FAILED(hr)) ShowMessage(L"Не удалось запустить очистку: " + HResultText(hr));
 }
 
@@ -1000,7 +1004,8 @@ void BrowserWindow::ResizeControls() {
     Move(addressEdit_, er.left, er.top, er.right - er.left, er.bottom - er.top, true);
     const RECT fr = chrome_.FindEditRect();
     if (findVisible_) {
-        Move(findEdit_, fr.left, fr.top, std::max(40, fr.right - fr.left), fr.bottom - fr.top, true);
+        Move(findEdit_, fr.left, fr.top, std::max<int>(40, static_cast<int>(fr.right - fr.left)),
+         fr.bottom - fr.top, true);
     } else if (findEdit_) {
         ShowWindow(findEdit_, SW_HIDE);
     }
@@ -1469,9 +1474,9 @@ int RunBrowser() {
             SetProcessDPIAware();
     }
 
-    GdiplusStartupInput gdiplusInput{};
+    Gdiplus::GdiplusStartupInput gdiplusInput{};
     ULONG_PTR gdiplusToken = 0;
-    if (GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr) != Gdiplus::Ok) {
+    if (Gdiplus::GdiplusStartup(&gdiplusToken, &gdiplusInput, nullptr) != Gdiplus::Ok) {
         MessageBoxW(nullptr, L"Не удалось инициализировать GDI+.", L"cimium", MB_OK | MB_ICONERROR);
         return 1;
     }
@@ -1482,7 +1487,7 @@ int RunBrowser() {
     if (!BrowserWindow::RegisterClass()) {
         MessageBoxW(nullptr, L"Не удалось зарегистрировать окно cimium.", L"cimium", MB_OK | MB_ICONERROR);
         if (uninitializeCom) CoUninitialize();
-        GdiplusShutdown(gdiplusToken);
+        Gdiplus::GdiplusShutdown(gdiplusToken);
         return result;
     }
 
@@ -1493,7 +1498,7 @@ int RunBrowser() {
                                 nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!hwnd) {
         if (uninitializeCom) CoUninitialize();
-        GdiplusShutdown(gdiplusToken);
+        Gdiplus::GdiplusShutdown(gdiplusToken);
         return result;
     }
     ShowWindow(hwnd, SW_SHOW);
@@ -1540,7 +1545,7 @@ int RunBrowser() {
     if (acceleratorTable) DestroyAcceleratorTable(acceleratorTable);
     result = static_cast<int>(msg.wParam);
     if (uninitializeCom) CoUninitialize();
-    GdiplusShutdown(gdiplusToken);
+    Gdiplus::GdiplusShutdown(gdiplusToken);
     return result;
 }
 

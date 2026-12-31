@@ -5,6 +5,8 @@
 
 namespace cimium {
 
+using Gdiplus::REAL; // GDI+ typedef lives in the Gdiplus namespace
+
 namespace {
 
 Gdiplus::Color GC(Rgb c, BYTE alpha = 255) {
@@ -393,11 +395,11 @@ void Chrome::Paint(HDC dc) {
         g.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
 
         Gdiplus::SolidBrush bg(GC(theme_.chrome));
-        g.FillRectangle(&bg, 0, 0, static_cast<REAL>(width_), static_cast<REAL>(height_));
+        g.FillRectangle(&bg, REAL(0), REAL(0), static_cast<REAL>(width_), static_cast<REAL>(height_));
 
         // Title / tab strip.
         Gdiplus::SolidBrush tabBarBg(GC(theme_.tabBar));
-        g.FillRectangle(&tabBarBg, 0, 0, static_cast<REAL>(width_), static_cast<REAL>(titleH_));
+        g.FillRectangle(&tabBarBg, REAL(0), REAL(0), static_cast<REAL>(width_), static_cast<REAL>(titleH_));
 
         const auto s = [this](float v) { return static_cast<int>(std::lround(v * scale_)); };
         const Gdiplus::Color textCol = GC(theme_.text);
@@ -528,15 +530,15 @@ void Chrome::Paint(HDC dc) {
             StylePen(p);
             const REAL scx = (secRc.left + secRc.right) * 0.5f;
             const REAL scy = (secRc.top + secRc.bottom) * 0.5f;
-            g.DrawEllipse(&p, scx - s(5.0f), scy - s(5.0f), s(10.0f), s(10.0f));
+            g.DrawEllipse(&p, scx - s(5.0f), scy - s(5.0f), static_cast<REAL>(s(10.0f)), static_cast<REAL>(s(10.0f)));
             g.DrawLine(&p, scx + s(3.5f), scy + s(3.5f), scx + s(7.0f), scy + s(7.0f));
         } else {
             Gdiplus::Pen p(secure_ ? GC(Rgb(64, 186, 128)) : GC(theme_.muted), 1.4f * scale_);
             StylePen(p);
             const REAL lx = (secRc.left + secRc.right) * 0.5f - s(4.5f);
             const REAL ly = (secRc.top + secRc.bottom) * 0.5f - s(2.0f);
-            g.DrawRectangle(&p, lx, ly, s(9.0f), s(7.0f));
-            g.DrawArc(&p, lx + s(2.0f), ly - s(4.0f), s(5.0f), s(6.0f), 180.0f, 180.0f);
+            g.DrawRectangle(&p, lx, ly, static_cast<REAL>(s(9.0f)), static_cast<REAL>(s(7.0f)));
+            g.DrawArc(&p, lx + s(2.0f), ly - s(4.0f), static_cast<REAL>(s(5.0f)), static_cast<REAL>(s(6.0f)), 180.0f, 180.0f);
         }
 
         const int proxyW = s(30.0f), starW = s(30.0f);
@@ -553,7 +555,7 @@ void Chrome::Paint(HDC dc) {
         if (bookmarksH_ > 0) {
             const int by = titleH_ + toolbarH_;
             Gdiplus::SolidBrush barBg(GC(Mix(theme_.chrome, theme_.tabBar, 0.35f)));
-            g.FillRectangle(&barBg, 0, static_cast<REAL>(by), static_cast<REAL>(width_),
+            g.FillRectangle(&barBg, REAL(0), static_cast<REAL>(by), static_cast<REAL>(width_),
                             static_cast<REAL>(bookmarksH_));
             int cx = s(10.0f);
             const int chipH = bookmarksH_ - s(8.0f);
@@ -574,7 +576,7 @@ void Chrome::Paint(HDC dc) {
         if (findH_ > 0) {
             const int fy = contentTop_ - findH_;
             Gdiplus::SolidBrush findBg(GC(Mix(theme_.chrome, theme_.surfaceAlt, 0.5f)));
-            g.FillRectangle(&findBg, 0, static_cast<REAL>(fy), static_cast<REAL>(width_),
+            g.FillRectangle(&findBg, REAL(0), static_cast<REAL>(fy), static_cast<REAL>(width_),
                             static_cast<REAL>(findH_));
             Gdiplus::Pen sep(borderCol, 1.0f);
             g.DrawLine(&sep, 0.0f, static_cast<REAL>(fy), static_cast<REAL>(width_), static_cast<REAL>(fy));

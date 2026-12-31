@@ -21,6 +21,8 @@
 
 namespace cimium {
 
+using Gdiplus::REAL; // GDI+ typedef lives in the Gdiplus namespace
+
 namespace {
 const wchar_t* kFormClass = L"CimiumModalFormV1";
 
@@ -280,7 +282,7 @@ void ModalForm::Run(const std::function<bool(int, int)>& onCommand) {
                 continue;
             }
             if (msg.wParam == VK_RETURN && defaultCommand_ != 0) {
-                const wchar_t cls[64]{};
+                wchar_t cls[64]{};
                 GetClassNameW(msg.hwnd, cls, 64);
                 if (wcscmp(cls, L"COMBOBOX") != 0) {
                     if (onCommand_ && onCommand_(defaultCommand_, 0)) Close(defaultCommand_);
