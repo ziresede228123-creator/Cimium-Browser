@@ -245,6 +245,13 @@ bool Database::IsBookmarked(const std::string& url) const {
     return sqlite3_step(st.s) == SQLITE_ROW;
 }
 
+int Database::BookmarkId(const std::string& url) const {
+    Stmt st(db_, "SELECT id FROM bookmarks WHERE url = ?1;");
+    if (!st) return 0;
+    BindText(st.s, 1, url);
+    return sqlite3_step(st.s) == SQLITE_ROW ? sqlite3_column_int(st.s, 0) : 0;
+}
+
 std::vector<Database::HistoryEntry> Database::History(int limit) const {
     std::vector<HistoryEntry> out;
     Stmt st(db_, "SELECT id,title,url,visited,visits FROM history ORDER BY visited DESC LIMIT ?1;");

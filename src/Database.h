@@ -78,6 +78,7 @@ public:
     void AddBookmark(const std::string& title, const std::string& url);
     void DeleteBookmark(int id);
     bool IsBookmarked(const std::string& url) const;
+    int BookmarkId(const std::string& url) const;
 
     // History
     std::vector<HistoryEntry> History(int limit = 200) const;
